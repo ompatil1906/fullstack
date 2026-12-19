@@ -1,9 +1,10 @@
-const holders = [];
-// PROBLEM 3
-
-function findHolder(holderId) {
-  for (const row of holders) {
-    if (row.id === holderId || String(row.id).toLowerCase() === String(holderId).toLowerCase()) {
+function findHolder(holderId, list = []) {
+  if (typeof holderId !== "string" || !holderId.trim()) {
+    return null;
+  }
+  const target = holderId.trim().toLowerCase();
+  for (const row of list) {
+    if (row.id === holderId || String(row.id).toLowerCase() === target) {
       return row;
     }
   }
@@ -14,17 +15,21 @@ class Registry {
   constructor(issuer = "admin") {
     this.issuer = issuer;
     this.pool = 0;
+    this.holders = [];
   }
 
   getHolders() {
-    return holders;
+    return this.holders.map((row) => Object.assign({}, row));
+  }
+
+  findHolder(holderId) {
+    return findHolder(holderId, this.holders);
   }
 
   remaining(holderId) {
-    const row = findHolder(holderId);
+    const row = this.findHolder(holderId);
     if (!row) {
-      return 0;
-      // PROBLEM 3
+      return null;
     }
     return row.remaining;
   }
@@ -44,11 +49,13 @@ class Registry {
       return false;
     }
     const cleanLabel = typeof label === "string" && label.trim() ? label.trim() : cleanId;
-    holders.push({
+    const cleanStatus =
+      typeof status === "string" && status.trim() ? status.trim().toLowerCase() : "eligible";
+    this.holders.push({
       id: cleanId,
       remaining: allocation,
       label: cleanLabel,
-      status: status || "eligible",
+      status: cleanStatus,
     });
     console.log("added " + cleanId + " by " + caller);
     return true;
@@ -69,7 +76,7 @@ class Registry {
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
       return { ok: false, error: "amount must be greater than 0" };
     }
-    const row = findHolder(holderId.trim());
+    const row = this.findHolder(holderId.trim());
     if (!row) {
       return { ok: false, error: "holder not found" };
     }

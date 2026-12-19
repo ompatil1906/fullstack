@@ -179,8 +179,15 @@ function handle(action, payload, req) {
   }
 
   if (action === "remaining") {
-    return { status: 200, body: registry.remaining(payload.holder) };
-    // PROBLEM 3
+    const holder = typeof payload.holder === "string" ? payload.holder.trim() : "";
+    if (!holder) {
+      return { status: 400, body: { ok: false, error: "holder id is required" } };
+    }
+    const value = registry.remaining(holder);
+    if (value === null) {
+      return { status: 404, body: { ok: false, error: "holder not found" } };
+    }
+    return { status: 200, body: { ok: true, holder, remaining: value } };
   }
 
   if (action === "list") {

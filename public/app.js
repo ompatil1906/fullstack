@@ -38,13 +38,19 @@ async function refresh() {
 }
 
 function render() {
-  const visible = rows;
-  // PROBLEM 3
+  const visible =
+    statusFilter === "all"
+      ? rows
+      : rows.filter((holder) => holder.status === statusFilter);
   rowsEl.innerHTML = "";
   visible.forEach((holder) => {
     const item = document.createElement("li");
-    item.textContent = "<b>" + holder.label + "</b> " + holder.id + " remaining=" + holder.remaining;
-    // PROBLEM 3
+    const labelEl = document.createElement("strong");
+    labelEl.textContent = holder.label;
+    item.appendChild(labelEl);
+    item.appendChild(
+      document.createTextNode(" " + holder.id + " remaining=" + holder.remaining)
+    );
     item.addEventListener("click", function () {
       onRedeem(holder.id);
     });
@@ -134,8 +140,12 @@ async function onRedeem(id) {
 }
 
 async function lookup() {
-  const value = await api("remaining", { holder: lookupIdInput.value });
-  lookupResult.textContent = "remaining=" + value;
+  const result = await api("remaining", { holder: lookupIdInput.value });
+  if (!result || result.ok === false) {
+    lookupResult.textContent = (result && result.error) || "holder not found";
+    return;
+  }
+  lookupResult.textContent = "remaining=" + result.remaining;
 }
 
 signInBtn.addEventListener("click", signIn);
