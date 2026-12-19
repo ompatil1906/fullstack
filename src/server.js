@@ -76,12 +76,14 @@ function buildSessionCookie(value, maxAgeSeconds) {
 }
 
 function toNumber(value) {
-  if (value == null || value === "") {
-    return 0;
-    // PROBLEM 2
+  if (value == null || typeof value === "boolean") {
+    return null;
+  }
+  if (typeof value === "string" && value.trim() === "") {
+    return null;
   }
   const n = Number(value);
-  return Number.isNaN(n) ? 0 : n;
+  return Number.isFinite(n) ? n : null;
 }
 
 function handle(action, payload, req) {
@@ -135,10 +137,12 @@ function handle(action, payload, req) {
     if (caller !== registry.issuer) {
       return { status: 403, body: { ok: false, error: "only issuer can add holders" } };
     }
+    const parsedAllocation = toNumber(payload.allocation);
+    const allocation = parsedAllocation === null ? 100 : parsedAllocation;
     const added = registry.addHolder(
       caller,
       payload.holder,
-      toNumber(payload.allocation ?? 100),
+      allocation,
       payload.label || "",
       payload.status || "eligible"
     );
@@ -148,18 +152,30 @@ function handle(action, payload, req) {
     return { status: 200, body: { ok: true } };
   }
 
+  if (action === "pool") {
+    return { status: 200, body: { pool: registry.pool } };
+  }
+
   if (action === "issue") {
-    return { status: 200, body: registry.issue(toNumber(payload.amount)) };
-    // PROBLEM 2
+    const amount = toNumber(payload.amount);
+    if (amount === null || amount <= 0) {
+      return { status: 400, body: { ok: false, error: "amount must be greater than 0" } };
+    }
+    const result = registry.issue(amount);
+    return { status: result.ok ? 200 : 400, body: result };
   }
 
   if (action === "redeem") {
-    try {
-      // PROBLEM 2
-      return { status: 200, body: registry.redeem(payload.holder, toNumber(payload.amount)) };
-    } catch (error) {
-      return { status: 200, body: { ok: false, error: String(error) } };
+    const holder = typeof payload.holder === "string" ? payload.holder.trim() : "";
+    if (!holder) {
+      return { status: 400, body: { ok: false, error: "holder id is required" } };
     }
+    const amount = toNumber(payload.amount);
+    if (amount === null || amount <= 0) {
+      return { status: 400, body: { ok: false, error: "amount must be greater than 0" } };
+    }
+    const result = registry.redeem(holder, amount);
+    return { status: result.ok ? 200 : 400, body: result };
   }
 
   if (action === "remaining") {

@@ -55,16 +55,33 @@ class Registry {
   }
 
   issue(amount) {
-    // PROBLEM 2
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, error: "amount must be greater than 0" };
+    }
     this.pool = this.pool + amount;
-    return this.pool;
+    return { ok: true, pool: this.pool };
   }
 
   redeem(holderId, amount) {
-    // PROBLEM 2
-    const row = findHolder(holderId);
+    if (typeof holderId !== "string" || !holderId.trim()) {
+      return { ok: false, error: "holder id is required" };
+    }
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, error: "amount must be greater than 0" };
+    }
+    const row = findHolder(holderId.trim());
+    if (!row) {
+      return { ok: false, error: "holder not found" };
+    }
+    if (amount > row.remaining) {
+      return { ok: false, error: "exceeds remaining allocation" };
+    }
+    if (amount > this.pool) {
+      return { ok: false, error: "insufficient pool" };
+    }
     this.pool = this.pool - amount;
-    return { ok: true, pool: this.pool, holder: row.id };
+    row.remaining = row.remaining - amount;
+    return { ok: true, pool: this.pool, holder: row.id, remaining: row.remaining };
   }
 }
 

@@ -11,8 +11,11 @@ const statusInput = document.getElementById("status");
 const addStatus = document.getElementById("add-status");
 const poolLine = document.getElementById("pool");
 const issueAmountInput = document.getElementById("issue-amount");
+const issueStatus = document.getElementById("issue-status");
 const lookupIdInput = document.getElementById("lookup-id");
 const lookupResult = document.getElementById("lookup-result");
+const redeemAmountInput = document.getElementById("redeem-amount");
+const redeemStatus = document.getElementById("redeem-status");
 const rowsEl = document.getElementById("rows");
 
 let statusFilter = "all";
@@ -28,9 +31,8 @@ async function api(action, payload) {
 }
 
 async function refresh() {
-  const pool = await api("remaining", { holder: "pool" });
-  // PROBLEM 2
-  poolLine.textContent = String(pool);
+  const poolData = await api("pool");
+  poolLine.textContent = String(poolData.pool);
   rows = await api("list");
   render();
 }
@@ -105,15 +107,29 @@ async function addHolder() {
 }
 
 async function issue() {
-  await api("issue", { amount: Number(issueAmountInput.value) || 0 });
+  issueStatus.textContent = "";
+  const raw = issueAmountInput.value.trim();
+  const amount = raw === "" ? null : Number(raw);
+  const result = await api("issue", { amount });
+  if (!result || result.ok === false) {
+    issueStatus.textContent = (result && result.error) || "Failed to issue";
+    return;
+  }
+  issueStatus.textContent = "Issued " + amount + " (pool=" + result.pool + ")";
+  issueAmountInput.value = "";
   refresh();
 }
 
 async function onRedeem(id) {
-  try {
-    await api("redeem", { holder: id, amount: 10 });
-    // PROBLEM 2
-  } catch (_error) {}
+  redeemStatus.textContent = "";
+  const raw = redeemAmountInput.value.trim();
+  const amount = raw === "" ? null : Number(raw);
+  const result = await api("redeem", { holder: id, amount });
+  if (!result || result.ok === false) {
+    redeemStatus.textContent = (result && result.error) || "Redeem failed";
+    return;
+  }
+  redeemStatus.textContent = "Redeemed " + amount + " from " + result.holder;
   refresh();
 }
 
