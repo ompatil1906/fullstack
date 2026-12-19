@@ -48,6 +48,12 @@ class Registry {
     if (!cleanId) {
       return false;
     }
+    if (typeof allocation !== "number" || !Number.isFinite(allocation) || allocation < 0) {
+      return false;
+    }
+    if (this.findHolder(cleanId)) {
+      return false;
+    }
     const cleanLabel = typeof label === "string" && label.trim() ? label.trim() : cleanId;
     const cleanStatus =
       typeof status === "string" && status.trim() ? status.trim().toLowerCase() : "eligible";

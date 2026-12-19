@@ -137,17 +137,30 @@ function handle(action, payload, req) {
     if (caller !== registry.issuer) {
       return { status: 403, body: { ok: false, error: "only issuer can add holders" } };
     }
-    const parsedAllocation = toNumber(payload.allocation);
-    const allocation = parsedAllocation === null ? 100 : parsedAllocation;
+    const holder = typeof payload.holder === "string" ? payload.holder.trim() : "";
+    if (!holder) {
+      return { status: 400, body: { ok: false, error: "non-empty holder id required" } };
+    }
+    const hasAllocation =
+      payload.allocation !== undefined &&
+      payload.allocation !== null &&
+      !(typeof payload.allocation === "string" && payload.allocation.trim() === "");
+    const parsedAllocation = hasAllocation ? toNumber(payload.allocation) : 100;
+    if (parsedAllocation === null || parsedAllocation < 0) {
+      return { status: 400, body: { ok: false, error: "allocation must be 0 or greater" } };
+    }
+    if (registry.findHolder(holder)) {
+      return { status: 409, body: { ok: false, error: "holder already exists" } };
+    }
     const added = registry.addHolder(
       caller,
-      payload.holder,
-      allocation,
+      holder,
+      parsedAllocation,
       payload.label || "",
       payload.status || "eligible"
     );
     if (!added) {
-      return { status: 400, body: { ok: false, error: "non-empty holder id required" } };
+      return { status: 400, body: { ok: false, error: "unable to add holder" } };
     }
     return { status: 200, body: { ok: true } };
   }

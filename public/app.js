@@ -22,19 +22,46 @@ let statusFilter = "all";
 let rows = [];
 
 async function api(action, payload) {
-  const response = await fetch("/api", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(Object.assign({ action: action }, payload || {})),
-  });
-  return response.json();
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ action: action }, payload || {})),
+    });
+    const text = await response.text();
+    if (!text) {
+      return response.ok
+        ? null
+        : { ok: false, error: "Request failed (" + response.status + ")" };
+    }
+    try {
+      return JSON.parse(text);
+    } catch (_parseError) {
+      return { ok: false, error: "Invalid server response" };
+    }
+  } catch (_networkError) {
+    return { ok: false, error: "Network error" };
+  }
+}
+
+function parseNumberInput(inputEl) {
+  const raw = inputEl.value.trim();
+  if (raw === "") {
+    return null;
+  }
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : NaN;
 }
 
 async function refresh() {
-  const poolData = await api("pool");
-  poolLine.textContent = String(poolData.pool);
-  rows = await api("list");
-  render();
+  const [poolData, listData] = await Promise.all([api("pool"), api("list")]);
+  if (poolData && typeof poolData.pool === "number") {
+    poolLine.textContent = String(poolData.pool);
+  }
+  if (Array.isArray(listData)) {
+    rows = listData;
+    render();
+  }
 }
 
 function render() {
@@ -73,7 +100,7 @@ function applySession(session) {
 
 async function refreshSession() {
   const session = await api("session");
-  applySession(session);
+  applySession(session && session.authenticated ? session : { authenticated: false, issuer: null });
 }
 
 async function signIn() {
@@ -90,15 +117,24 @@ async function signIn() {
 
 async function signOut() {
   authStatus.textContent = "";
-  await api("logout");
+  const result = await api("logout");
+  if (result && result.ok === false) {
+    authStatus.textContent = result.error || "Sign out failed";
+    return;
+  }
   await refreshSession();
 }
 
 async function addHolder() {
   addStatus.textContent = "";
+  const parsedAlloc = parseNumberInput(allocationInput);
+  if (Number.isNaN(parsedAlloc) || (parsedAlloc !== null && parsedAlloc < 0)) {
+    addStatus.textContent = "Allocation must be 0 or greater";
+    return;
+  }
   const result = await api("add", {
     holder: holderIdInput.value,
-    allocation: Number(allocationInput.value) || 100,
+    allocation: parsedAlloc === null ? 100 : parsedAlloc,
     label: labelInput.value,
     status: statusInput.value,
   });
@@ -114,8 +150,8 @@ async function addHolder() {
 
 async function issue() {
   issueStatus.textContent = "";
-  const raw = issueAmountInput.value.trim();
-  const amount = raw === "" ? null : Number(raw);
+  const parsed = parseNumberInput(issueAmountInput);
+  const amount = Number.isFinite(parsed) ? parsed : null;
   const result = await api("issue", { amount });
   if (!result || result.ok === false) {
     issueStatus.textContent = (result && result.error) || "Failed to issue";
@@ -128,8 +164,8 @@ async function issue() {
 
 async function onRedeem(id) {
   redeemStatus.textContent = "";
-  const raw = redeemAmountInput.value.trim();
-  const amount = raw === "" ? null : Number(raw);
+  const parsed = parseNumberInput(redeemAmountInput);
+  const amount = Number.isFinite(parsed) ? parsed : null;
   const result = await api("redeem", { holder: id, amount });
   if (!result || result.ok === false) {
     redeemStatus.textContent = (result && result.error) || "Redeem failed";
