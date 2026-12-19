@@ -12,8 +12,13 @@
 
       <section>
         <h2>Issuer</h2>
-        <input id="issuer" type="text" />
-        <button type="button" id="save-issuer">Save session</button>
+        <p id="issuer-status">Checking session...</p>
+        <div id="login-box">
+          <input id="issuer-secret" type="password" placeholder="Issuer key" />
+          <button type="button" id="sign-in">Sign in</button>
+        </div>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+        <p id="auth-status" class="status-msg"></p>
       </section>
 
       <section>
@@ -26,6 +31,7 @@
           <option value="restricted">restricted</option>
         </select>
         <button type="button" id="add">Add</button>
+        <p id="add-status" class="status-msg"></p>
       </section>
 
       <section>

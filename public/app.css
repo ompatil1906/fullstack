@@ -60,3 +60,13 @@ button {
   border-bottom: 1px solid #d9e2ec;
   cursor: pointer;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.status-msg {
+  font-size: 14px;
+  margin: 4px 0 8px;
+  min-height: 1em;
+}

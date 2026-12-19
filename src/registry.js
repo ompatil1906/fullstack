@@ -30,14 +30,27 @@ class Registry {
   }
 
   addHolder(caller, holderId, allocation = 100, label = "", status = "eligible") {
-    // PROBLEM 1
+    if (typeof this.issuer !== "string" || !this.issuer) {
+      return false;
+    }
+    if (typeof caller !== "string" || !caller || caller !== this.issuer) {
+      return false;
+    }
+    if (typeof holderId !== "string") {
+      return false;
+    }
+    const cleanId = holderId.trim();
+    if (!cleanId) {
+      return false;
+    }
+    const cleanLabel = typeof label === "string" && label.trim() ? label.trim() : cleanId;
     holders.push({
-      id: holderId,
+      id: cleanId,
       remaining: allocation,
-      label: label || holderId,
+      label: cleanLabel,
       status: status || "eligible",
     });
-    console.log("added " + holderId + " by " + caller);
+    console.log("added " + cleanId + " by " + caller);
     return true;
   }
 

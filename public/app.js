@@ -1,11 +1,14 @@
-const SESSION_KEY = "desk.issuer";
-// PROBLEM 1
-
-const issuerInput = document.getElementById("issuer");
+const issuerStatus = document.getElementById("issuer-status");
+const loginBox = document.getElementById("login-box");
+const issuerSecretInput = document.getElementById("issuer-secret");
+const signInBtn = document.getElementById("sign-in");
+const signOutBtn = document.getElementById("sign-out");
+const authStatus = document.getElementById("auth-status");
 const holderIdInput = document.getElementById("holder-id");
 const labelInput = document.getElementById("label");
 const allocationInput = document.getElementById("allocation");
 const statusInput = document.getElementById("status");
+const addStatus = document.getElementById("add-status");
 const poolLine = document.getElementById("pool");
 const issueAmountInput = document.getElementById("issue-amount");
 const lookupIdInput = document.getElementById("lookup-id");
@@ -51,19 +54,53 @@ function render() {
   });
 }
 
-function saveIssuer() {
-  localStorage.setItem(SESSION_KEY, issuerInput.value);
+function applySession(session) {
+  const authenticated = Boolean(session && session.authenticated);
+  issuerStatus.textContent = authenticated
+    ? "Signed in as issuer (" + session.issuer + ")"
+    : "Not signed in (read-only)";
+  loginBox.hidden = authenticated;
+  signOutBtn.hidden = !authenticated;
+}
+
+async function refreshSession() {
+  const session = await api("session");
+  applySession(session);
+}
+
+async function signIn() {
+  authStatus.textContent = "";
+  const result = await api("login", { secret: issuerSecretInput.value });
+  if (!result || result.ok === false) {
+    authStatus.textContent = (result && result.error) || "Sign in failed";
+    return;
+  }
+  issuerSecretInput.value = "";
+  addStatus.textContent = "";
+  await refreshSession();
+}
+
+async function signOut() {
+  authStatus.textContent = "";
+  await api("logout");
+  await refreshSession();
 }
 
 async function addHolder() {
-  await api("add", {
-    // PROBLEM 1
-    caller: issuerInput.value || "ops",
+  addStatus.textContent = "";
+  const result = await api("add", {
     holder: holderIdInput.value,
     allocation: Number(allocationInput.value) || 100,
     label: labelInput.value,
     status: statusInput.value,
   });
+  if (!result || result.ok === false) {
+    addStatus.textContent = (result && result.error) || "Failed to add holder";
+    return;
+  }
+  addStatus.textContent = "Added " + holderIdInput.value.trim();
+  holderIdInput.value = "";
+  labelInput.value = "";
   refresh();
 }
 
@@ -85,9 +122,8 @@ async function lookup() {
   lookupResult.textContent = "remaining=" + value;
 }
 
-issuerInput.value = localStorage.getItem(SESSION_KEY) || "ops";
-
-document.getElementById("save-issuer").addEventListener("click", saveIssuer);
+signInBtn.addEventListener("click", signIn);
+signOutBtn.addEventListener("click", signOut);
 document.getElementById("add").addEventListener("click", addHolder);
 document.getElementById("issue").addEventListener("click", issue);
 document.getElementById("lookup").addEventListener("click", lookup);
@@ -98,4 +134,5 @@ document.querySelectorAll(".filters button").forEach((button) => {
   });
 });
 
+refreshSession();
 refresh();
